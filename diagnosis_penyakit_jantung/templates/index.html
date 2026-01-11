@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical AI - Diagnosis Jantung</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #e63946; /* Merah Medis */
+            --secondary-color: #457b9d;
+            --bg-color: #f1faee;
+            --card-bg: #ffffff;
+            --text-dark: #1d3557;
+            --border-radius: 16px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-dark);
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: 0 10px 40px rgba(230, 57, 70, 0.1); /* Bayangan merah halus */
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #e63946, #d62828);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 { margin: 0; font-size: 24px; font-weight: 700; }
+        .header p { margin: 10px 0 0 0; opacity: 0.9; font-size: 14px; }
+
+        .content { padding: 30px; }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+
+        h3 {
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #888;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        /* Styling Form Elements */
+        .form-group { margin-bottom: 15px; }
+        label { font-weight: 600; display: block; margin-bottom: 8px; }
+        
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #eee;
+            border-radius: 8px;
+            background: white;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        select:focus { border-color: var(--primary-color); outline: none; }
+
+        /* Custom Checkbox Cards */
+        .symptom-grid { display: grid; gap: 10px; }
+        .symptom-card {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .symptom-card:hover { background-color: #fff5f5; }
+        
+        /* State ketika checkbox dicentang (diatur via JS class) */
+        .symptom-card.active {
+            border-color: var(--primary-color);
+            background-color: #fff0f1;
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+
+        .symptom-card input { display: none; } /* Sembunyikan checkbox asli */
+        .symptom-card span { margin-left: 10px; }
+        .icon-check {
+            width: 20px; height: 20px;
+            border: 2px solid #ddd;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .symptom-card.active .icon-check {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        .icon-check::after {
+            content: '✓'; color: white; font-size: 12px; display: none;
+        }
+        .symptom-card.active .icon-check::after { display: block; }
+
+        /* Button */
+        .btn-analyze {
+            width: 100%;
+            margin-top: 30px;
+            padding: 18px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(230, 57, 70, 0.4);
+            transition: transform 0.2s;
+        }
+        .btn-analyze:active { transform: scale(0.98); }
+        .btn-analyze:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        /* Results Area */
+        #resultArea {
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 2px dashed #ddd;
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .result-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .risk-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .risk-high { background: #ffebee; color: #c62828; }
+        .risk-low { background: #e8f5e9; color: #2e7d32; }
+
+        .score-display {
+            font-size: 48px;
+            font-weight: 800;
+            color: var(--text-dark);
+        }
+
+        .chart-box {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .chart-box img { max-width: 100%; height: auto; border-radius: 8px; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>🫀 Sistem Diagnosis Jantung</h1>
+        <p>Implementasi Metode Bayesian Network (Probabilistic Reasoning)</p>
+    </div>
+
+    <div class="content">
+        <div class="grid-layout">
+            <div>
+                <h3>1. Profil Pasien</h3>
+                <div class="form-group">
+                    <label>Kelompok Usia</label>
+                    <select id="usia">
+                        <option value="muda">Muda (< 50 Tahun)</option>
+                        <option value="tua">Tua (≥ 50 Tahun)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Status Perokok</label>
+                    <select id="merokok">
+                        <option value="tidak">Tidak Merokok</option>
+                        <option value="ya">Perokok Aktif</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <h3>2. Gejala Klinis (Evidence)</h3>
+                <div class="symptom-grid">
+                    <label class="symptom-card" onclick="toggleCard(this)">
+                        <div class="icon-check"></div>
+                        <input type="checkbox" id="nyeri_dada">
+                        <span>Nyeri Dada (Chest Pain)</span>
+                    </label>
+
+                    <label class="symptom-card" onclick="toggleCard(this)">
+                        <div class="icon-check"></div>
+                        <input type="checkbox" id="sesak_napas">
+                        <span>Sesak Napas (Dyspnea)</span>
+                    </label>
+
+                    <label class="symptom-card" onclick="toggleCard(this)">
+                        <div class="icon-check"></div>
+                        <input type="checkbox" id="lelah">
+                        <span>Kelelahan (Fatigue)</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn-analyze" onclick="diagnose()">Analisis Risiko Sekarang</button>
+
+        <div id="resultArea">
+            <div class="result-header">
+                <span id="riskBadge" class="risk-badge">MENUNGGU HASIL</span>
+                <br>
+                <span class="score-display" id="score">0%</span>
+                <p>Probabilitas Penyakit Jantung</p>
+            </div>
+            
+            <div class="chart-box">
+                <p style="font-size: 0.9em; color: #666; margin-bottom: 15px;">
+                    <strong>Data Input:</strong> <span id="input_summary">-</span>
+                </p>
+                <img id="chartImg" src="" alt="Grafik Visualisasi">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Fungsi Visual untuk Checkbox
+    function toggleCard(element) {
+        const checkbox = element.querySelector('input');
+        // Kita perlu sedikit delay agar event click default checkbox tidak bentrok
+        setTimeout(() => {
+            if (checkbox.checked) {
+                element.classList.add('active');
+            } else {
+                element.classList.remove('active');
+            }
+        }, 50);
+    }
+
+    async function diagnose() {
+        const btn = document.querySelector('.btn-analyze');
+        const originalText = btn.innerText;
+        btn.innerText = "⏳ Memproses Data...";
+        btn.disabled = true;
+
+        const data = {
+            usia: document.getElementById('usia').value,
+            merokok: document.getElementById('merokok').value,
+            nyeri_dada: document.getElementById('nyeri_dada').checked,
+            sesak_napas: document.getElementById('sesak_napas').checked,
+            lelah: document.getElementById('lelah').checked
+        };
+
+        try {
+            const response = await fetch('/diagnose', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+
+            // Update UI
+            const score = parseFloat(result.probabilitas_sakit);
+            document.getElementById('score').innerText = result.probabilitas_sakit + "%";
+            
+            // Atur Badge Warna
+            const badge = document.getElementById('riskBadge');
+            badge.innerText = result.kesimpulan;
+            if (score > 50) {
+                badge.className = 'risk-badge risk-high';
+            } else {
+                badge.className = 'risk-badge risk-low';
+            }
+            
+            // --- BAGIAN YANG DIPERBAIKI (MENGGUNAKAN BRACKET NOTATION) ---
+            // Masalah sebelumnya: result.detail_input.Faktor Risiko (Error Spasi)
+            // Solusi: Gunakan ['Faktor Risiko']
+            const faktorRisiko = result.detail_input['Faktor Risiko']; 
+            const gejala = result.detail_input['Gejala'];
+            
+            document.getElementById('input_summary').innerText = faktorRisiko + " | " + gejala;
+            
+            document.getElementById('chartImg').src = "data:image/png;base64," + result.plot_url;
+            
+            // Tampilkan hasil dengan animasi scroll
+            const resultArea = document.getElementById('resultArea');
+            resultArea.style.display = 'block';
+            resultArea.scrollIntoView({ behavior: 'smooth' });
+
+        } catch (error) {
+            alert("Terjadi kesalahan koneksi ke server Python.");
+            console.error(error);
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>

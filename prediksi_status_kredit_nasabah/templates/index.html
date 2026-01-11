@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banking Risk AI - Markov Prediction</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #003366; /* Biru Bank */
+            --accent: #d4af37;  /* Emas */
+            --bg: #f4f6f8;
+            --white: #ffffff;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+        }
+
+        /* Sidebar Kiri (Input) */
+        .sidebar {
+            background: var(--white);
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            border-top: 5px solid var(--primary);
+        }
+
+        .sidebar h2 { margin-top: 0; color: var(--primary); font-size: 1.2rem; }
+        
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; font-size: 0.9rem; color: #555; }
+        
+        select, input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover { background-color: #002244; }
+
+        /* Main Content (Hasil) */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .header-box {
+            background: var(--white);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header-box h1 { margin: 0; font-size: 1.5rem; color: var(--primary); }
+
+        /* Result Cards */
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            display: none; /* Hidden by default */
+        }
+
+        .stat-card {
+            background: var(--white);
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+            border-bottom: 3px solid transparent;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        
+        .stat-card.lancar { border-color: #27ae60; }
+        .stat-card.kl { border-color: #f1c40f; }
+        .stat-card.macet { border-color: #e67e22; }
+        .stat-card.wo { border-color: #c0392b; }
+
+        .stat-value { font-size: 1.5rem; font-weight: bold; display: block; margin-top: 5px; }
+        .stat-label { font-size: 0.8rem; text-transform: uppercase; color: #777; }
+
+        .chart-container {
+            background: var(--white);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            text-align: center;
+            display: none;
+        }
+        .chart-container img { max-width: 100%; height: auto; }
+
+        .matrix-info {
+            font-size: 0.8rem; color: #666; margin-top: 20px;
+            background: #eee; padding: 10px; border-radius: 4px;
+        }
+
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="sidebar">
+        <h2>🔧 Parameter Simulasi</h2>
+        <div class="form-group">
+            <label>Status Nasabah Saat Ini</label>
+            <select id="currentState">
+                <option value="0">Lancar</option>
+                <option value="1">Kurang Lancar</option>
+                <option value="2">Macet</option>
+                <option value="3">Write-off</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Prediksi Masa Depan (Bulan)</label>
+            <input type="number" id="months" value="3" min="1" max="60">
+        </div>
+        <button onclick="calculateRisk()">Hitung Prediksi</button>
+
+        <div class="matrix-info">
+            <strong>Info Matriks:</strong><br>
+            Write-off adalah <em>Absorbing State</em>. Nasabah yang masuk Write-off tidak bisa kembali lancar.
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="header-box">
+            <h1>🏦 Credit Risk Dashboard</h1>
+            <span style="color: #777;">Metode: Markov Chain</span>
+        </div>
+
+        <div id="resultGrid" class="results-grid">
+            <div class="stat-card lancar">
+                <span class="stat-label">Lancar</span>
+                <span class="stat-value" id="val_lancar">0%</span>
+            </div>
+            <div class="stat-card kl">
+                <span class="stat-label">Kurang Lancar</span>
+                <span class="stat-value" id="val_kl">0%</span>
+            </div>
+            <div class="stat-card macet">
+                <span class="stat-label">Macet</span>
+                <span class="stat-value" id="val_macet">0%</span>
+            </div>
+            <div class="stat-card wo">
+                <span class="stat-label">Write-off</span>
+                <span class="stat-value" id="val_wo">0%</span>
+            </div>
+        </div>
+
+        <div id="chartBox" class="chart-container">
+            <h3>Tren Perubahan Status</h3>
+            <p id="analysisText" style="margin-bottom: 15px; font-style: italic;">...</p>
+            <img id="chartImg" src="" alt="Grafik Tren">
+        </div>
+    </div>
+</div>
+
+<script>
+    async function calculateRisk() {
+        const btn = document.querySelector('button');
+        btn.innerText = "Menghitung...";
+        btn.disabled = true;
+
+        const data = {
+            state_index: document.getElementById('currentState').value,
+            months: document.getElementById('months').value
+        };
+
+        try {
+            const response = await fetch('/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+
+            // Update Kartu Statistik
+            document.getElementById('val_lancar').innerText = result.distribusi['Lancar'] + "%";
+            document.getElementById('val_kl').innerText = result.distribusi['Kurang Lancar'] + "%";
+            document.getElementById('val_macet').innerText = result.distribusi['Macet'] + "%";
+            document.getElementById('val_wo').innerText = result.distribusi['Write-off'] + "%";
+
+            // Update Grafik & Teks
+            document.getElementById('chartImg').src = "data:image/png;base64," + result.plot_url;
+            document.getElementById('analysisText').innerText = result.analisis;
+
+            // Tampilkan Elemen
+            document.getElementById('resultGrid').style.display = 'grid';
+            document.getElementById('chartBox').style.display = 'block';
+
+        } catch (error) {
+            alert("Terjadi kesalahan sistem.");
+            console.error(error);
+        } finally {
+            btn.innerText = "Hitung Prediksi";
+            btn.disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>

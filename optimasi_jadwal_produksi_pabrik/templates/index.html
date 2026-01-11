@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Optimasi Produksi Pabrik (PSO)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f9; color: #333; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #2c3e50; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="number"] { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        button { grid-column: span 2; padding: 15px; background-color: #3498db; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer; transition: 0.3s; }
+        button:hover { background-color: #2980b9; }
+        .result-box { margin-top: 30px; padding: 20px; background-color: #eef7fb; border-left: 5px solid #3498db; display: none; }
+        .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .card { background: white; padding: 15px; border-radius: 5px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .highlight { color: #27ae60; font-size: 1.2em; font-weight: bold; }
+        .chart-container { margin-top: 20px; text-align: center; }
+        img { max-width: 100%; border-radius: 5px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏭 Optimasi Jadwal Produksi (Metode PSO)</h1>
+    <p style="text-align: center; color: #666;">Berdasarkan Tugas 1: Tentukan kombinasi A, B, C untuk keuntungan maksimal.</p>
+    <hr>
+
+    <div class="grid">
+        <div class="card">
+            <h3>📉 Batasan (Constraints)</h3>
+            <div class="input-group">
+                <label>Maksimal Waktu Mesin (Jam)</label>
+                <input type="number" id="max_time" value="100">
+            </div>
+            <div class="input-group">
+                <label>Maksimal Bahan Baku (Kg)</label>
+                <input type="number" id="max_material" value="120">
+            </div>
+            <div class="input-group">
+                <label>Kapasitas Gudang (Unit)</label>
+                <input type="number" id="max_storage" value="50">
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📦 Info Produk (Tetap)</h3>
+            <ul>
+                <li><b>Produk A:</b> Rp 50rb | 2 Jam | 3 Kg</li>
+                <li><b>Produk B:</b> Rp 40rb | 3 Jam | 2 Kg</li>
+                <li><b>Produk C:</b> Rp 30rb | 1 Jam | 4 Kg</li>
+            </ul>
+            <p><i>Algoritma akan mencari jumlah optimal untuk A, B, dan C.</i></p>
+        </div>
+
+        <button onclick="runOptimization()">🚀 Jalankan Optimasi PSO</button>
+    </div>
+
+    <div id="resultArea" class="result-box">
+        <h2>📊 Hasil Optimasi</h2>
+        <div class="result-grid">
+            <div>
+                <h3>Rekomendasi Produksi</h3>
+                <p>Produk A: <span id="res_a" class="highlight">0</span> unit</p>
+                <p>Produk B: <span id="res_b" class="highlight">0</span> unit</p>
+                <p>Produk C: <span id="res_c" class="highlight">0</span> unit</p>
+                <hr>
+                <p>Total Keuntungan: <br><span id="res_profit" class="highlight" style="color: #d35400;">Rp 0</span></p>
+            </div>
+            <div>
+                <h3>Penggunaan Sumber Daya</h3>
+                <p>Waktu Mesin: <span id="use_time">0</span> Jam (Maks <span id="lim_time">100</span>)</p>
+                <p>Bahan Baku: <span id="use_mat">0</span> Kg (Maks <span id="lim_mat">120</span>)</p>
+                <p>Total Gudang: <span id="use_store">0</span> Unit (Maks <span id="lim_store">50</span>)</p>
+            </div>
+        </div>
+        <div class="chart-container">
+            <h3>Grafik Pembelajaran PSO</h3>
+            <img id="chartImg" src="" alt="Grafik akan muncul disini">
+        </div>
+    </div>
+</div>
+
+<script>
+    async function runOptimization() {
+        const btn = document.querySelector('button');
+        btn.innerText = "Sedang Menghitung...";
+        btn.disabled = true;
+
+        const data = {
+            max_time: document.getElementById('max_time').value,
+            max_material: document.getElementById('max_material').value,
+            max_storage: document.getElementById('max_storage').value
+        };
+
+        try {
+            const response = await fetch('/run_pso', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+
+            // Update UI
+            document.getElementById('res_a').innerText = result.produksi.A;
+            document.getElementById('res_b').innerText = result.produksi.B;
+            document.getElementById('res_c').innerText = result.produksi.C;
+            
+            document.getElementById('res_profit').innerText = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(result.profit);
+            
+            document.getElementById('use_time').innerText = result.penggunaan.waktu.toFixed(1);
+            document.getElementById('lim_time').innerText = data.max_time;
+            
+            document.getElementById('use_mat').innerText = result.penggunaan.bahan.toFixed(1);
+            document.getElementById('lim_mat').innerText = data.max_material;
+            
+            document.getElementById('use_store').innerText = result.penggunaan.gudang;
+            document.getElementById('lim_store').innerText = data.max_storage;
+
+            document.getElementById('chartImg').src = "data:image/png;base64," + result.plot_url;
+            
+            document.getElementById('resultArea').style.display = 'block';
+        } catch (error) {
+            alert("Terjadi kesalahan koneksi!");
+            console.error(error);
+        } finally {
+            btn.innerText = "🚀 Jalankan Optimasi PSO";
+            btn.disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>
